@@ -1,0 +1,124 @@
+
+
+clear;
+close all;
+
+% Define the test function fflfx
+func = @fflfx;
+
+% Compute Fourier Legendre series coefficients for different values of n
+for k = 1:16
+    n = k - 1;  % n ranges from 0 to 15
+    % Compute coefficients An, Bn, Cn, Dn using Simpson's rule and Legendre polynomials
+    An(k) = (2*n + 1) * func_simpLegP(func, -1, 1, 30, n) / 2;
+    Bn(k) = (2*n + 1) * func_simpLegP(func, -1, 1, 50, n) / 2;
+    Cn(k) = (2*n + 1) * func_simpLegP(func, -1, 1, 20, n) / 2;
+    Dn(k) = (2*n + 1) * func_simpLegP(func, -1, 1, 10, n) / 2;
+end
+
+% Generate x values for plotting
+x = -1:0.01:1;
+
+% Define the test function fflfx(x) = x^11*(1-x^4) - x^3 + x^2
+y = x.^11.*(1 - x.^4) - x.^3 + x.^2;
+
+% Calculate Fourier Legendre series approximations for different m values
+for m = 1:201
+    sum20 = 0;
+    sum30 = 0;
+    sum50 = 0;
+    sum10 = 0;
+    xpt = -1 + (m - 1) * 0.01;
+    % Compute the series sums using Legendre polynomials and coefficients
+    for k = 1:16
+        n = k - 1;
+        [~, plx] = func_legP(n, xpt); % Evaluate Legendre polynomial of order n at xpt
+        sum30 = sum30 + An(k) * plx;  % Fourier series with m = 30
+        sum50 = sum50 + Bn(k) * plx;  % Fourier series with m = 50
+        sum20 = sum20 + Cn(k) * plx;  % Fourier series with m = 20
+        sum10 = sum10 + Dn(k) * plx;  % Fourier series with m = 10
+    end
+    % Store series approximations for different m values
+    fr30(m) = sum30; % Fourier series with m = 30
+    fr10(m) = sum10; % Fourier series with m = 10
+    fr20(m) = sum20; % Fourier series with m = 20
+    fr50(m) = sum50; % Fourier series with m = 50
+end
+
+% Write Fourier series coefficients Bn to a CSV file
+csvwrite('anvals.csv', Bn);
+
+% Plotting the results
+figure;
+subplot(2, 2, 1)
+plot(x, y, x, fr10)
+title('Simpson with m = 10')
+
+subplot(2, 2, 2)
+plot(x, y, x, fr20)
+title('Simpson with m = 20')
+
+subplot(2, 2, 3)
+plot(x, y, x, fr30)
+title('Simpson with m = 30')
+
+subplot(2, 2, 4)
+plot(x, y, x, fr50)
+title('Simpson with m = 50')
+
+% Test function fflfx(x) for Fourier Legendre series
+function fx = fflfx(x)
+% Define the test function for the Fourier Legendre series
+fx = x.^11 .* (1 - x.^4) - x.^3 + x.^2;
+end
+
+% Simpson's rule integration using Legendre polynomials
+function [intval] = func_simpLegP(func, a, b, m, n) 
+dx = (b - a) / (2 * m);
+sum1 = 0; % Sum on the even terms
+sum2 = 0; % Sum on the odd terms
+for k = 1:m-1
+    xe = a + 2 * k * dx;
+    [~, plxe] = func_legP(n, xe); % Legendre polynomial at even points
+    xo = a + (2 * k - 1) * dx;
+    [~, plxo] = func_legP(n, xo); % Legendre polynomial at odd points
+    sum1 = sum1 + func(xe) * plxe;
+    sum2 = sum2 + func(xo) * plxo;
+end
+xlast = a + (2 * m - 1) * dx;
+[~, plxlast] = func_legP(n, xlast); % Legendre polynomial at the last point
+sum2 = sum2 + func(xlast) * plxlast;
+[~, plxa] = func_legP(n, a); % Legendre polynomial at the start point
+[~, plxb] = func_legP(n, b); % Legendre polynomial at the end point
+intval = (dx / 3) * (func(a) * plxa + 2 * sum1 + 4 * sum2 + func(b) * plxb);
+end
+
+% Evaluate Legendre polynomial of order n at position x
+function [ierror, plx] = func_legP(n, x)
+ierror = 0;
+po = 1;
+p1 = x;
+p2 = 1.5 * x^2 - 0.5;
+if n == 0
+    plx = po;
+elseif n == 1
+    plx = x;
+elseif n == 2
+    plx = p2;
+elseif n > 25
+    ierror = 1;
+    n = 25;
+else
+    ierror = 0;
+end
+if n > 2
+    pm2 = p1;
+    pm1 = p2;
+    plx = 0;
+    for j = 3:n
+        plx = (2 * j - 1) * x * pm1 / j - (j - 1) * pm2 / j;
+        pm2 = pm1;
+        pm1 = plx;
+    end
+end
+end
